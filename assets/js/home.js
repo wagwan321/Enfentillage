@@ -3,14 +3,15 @@
    ========================================================================== */
 document.addEventListener('site:ready', () => {
   'use strict';
-  const { P, byId, COLORS, colorVars, CATEGORIES, AGES, BRANDS, CHARACTERS, brandMatch, brandLogo, imgOf, icon, balloon, starSvg, esc, money, card, shopUrl, observeReveals, initRail, burst, toast, NEW_IDS, CAMPAIGN } = window.ENF;
+  const { P, byId, COLORS, colorVars, isSummer, CATEGORIES, AGES, BRANDS, CHARACTERS, brandMatch, brandLogo, imgOf, icon, balloon, starSvg, esc, money, card, shopUrl, observeReveals, initRail, burst, toast, NEW_IDS, CAMPAIGN } = window.ENF;
   const $ = s => document.querySelector(s);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const img = id => esc(imgOf(id));
 
   /* ---------------- HERO CAROUSEL ---------------- */
   // biggest in-stock markdowns, topped up with favourites so the offer slide always has 3 toys
-  const topDeals = [...P.filter(p => p.o && p.s && !p.r).sort((a, b) => (1 - b.p / b.o) - (1 - a.p / a.o)),
+  // (no pools or swim toys in winter)
+  const topDeals = [...P.filter(p => p.o && p.s && !p.r && !isSummer(p)).sort((a, b) => (1 - b.p / b.o) - (1 - a.p / a.o)),
     ...[30977, 54021, 30954].map(id => byId.get(id)).filter(p => p && p.s && !p.r)]
     .filter((p, i, a) => a.indexOf(p) === i).slice(0, 3);
   const SLIDES = [
@@ -74,9 +75,17 @@ document.addEventListener('site:ready', () => {
         cta: ['Shop 20% off everything', shopUrl({ promo: 1 }), 'btn--red'], imgs: topDeals.map(p => p.id), burst: true });
   }
   // while the 30% campaign runs, the banner shows only that offer; afterwards the other slides come back without it
+  // after it, the first slide reminds customers that vouchers can be used in the store until 25 December
   const offer = SLIDES.filter(s => s.burst);
+  const voucherSlide = {
+    bg: 'linear-gradient(135deg,#eef8f0 0%,#cfead6 100%)', accent: '#1f7a3a', xmas: XMAS ? 'green' : '',
+    kicker: `${icon('gift', 'icon', 2.4)} Your ${CAMPAIGN.cashback}% voucher · until ${CAMPAIGN.voucherUntil}`,
+    title: `Use your <em>${CAMPAIGN.cashback}%</em> back`,
+    desc: `Got a cashback voucher with your order? Show its QR code at our store in Mazraat Yachouh and spend it before ${CAMPAIGN.voucherUntil}.`,
+    cta: ['Visit our store', 'info.html#contact', 'btn--green'], imgs: [31379, 55166, 54119],
+  };
   if (CAMPAIGN.active) SLIDES.splice(0, SLIDES.length, ...offer);
-  else SLIDES.splice(0, SLIDES.length, ...SLIDES.filter(s => !s.burst));
+  else SLIDES.splice(0, SLIDES.length, ...(CAMPAIGN.voucherActive ? [voucherSlide] : []), ...SLIDES.filter(s => !s.burst));
   const DUR = 6500;
   const slider = $('#slider');
   slider.style.setProperty('--dur', DUR + 'ms');

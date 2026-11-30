@@ -18,6 +18,11 @@
   // limited time: 20% off ends tonight, at midnight on 30 November 2026 (Beirut time); after that the offer banner and Tillo's reminder switch off.
   // Vouchers already earned stay usable in the store until 25 December (voucherUntil).
   const CAMPAIGN = { code: 'TILLO20', pct: 20, cashback: 10, until: 'tonight', voucherUntil: '25 December', active: Date.now() < Date.parse('2026-12-01T00:00:00+02:00') && !/[?&]campaign=off\b/.test(location.search) };
+  // after the offer: a reminder that vouchers already earned can be used in the store until 25 December
+  CAMPAIGN.voucherActive = !CAMPAIGN.active && Date.now() < Date.parse('2026-12-26T00:00:00+02:00');
+  // pools, swim and beach toys: kept out of the home page's winter picks (they stay in the shop)
+  const isSummer = p => !!p && (p.c || []).includes('outdoor') &&
+    /\b(POOLS?|SWIM\w*|FLOAT\w*|GOGGLES?|AQUASHADES|SNORKEL\w*|INFLATABLE|LOUNGE\w*|BEACH|SAND|WATER|SPRINKLER\w*|SURF\w*|ARMBANDS?|LIFE ?JACKETS?|KICKBOARD|DIVE|DIVING|SUMMER|SPLASH\w*|SUNGLASSES|SPRAY|ARM ?BANDS?|RINGS?|PLAY CENTER|PUMPS?|FILTER\w*|SKIMMER|MASK|SOLAR|H2OGO|HOSE|PATCH\w*|SHARK|FISH)\b/i.test(p.n);
   // everything that mentions the 30% / 10% cashback checks CAMPAIGN.active (preview the after-state with ?campaign=off).
   // auto: the checkout applies the 20% by itself (prices on the site are already reduced, no code). Until the
   // updated WordPress plugin reports it, the site keeps the old wording with the TILLO20 code.
@@ -489,7 +494,7 @@
     <div class="ticker" role="region" aria-label="Store announcements"><div class="ticker__track">
       ${[0, 1].map(() => `
         ${CAMPAIGN.active ? `<span class="ticker__item"><span class="ticker__dot" style="--c:var(--sun)"></span><b>Get 30% back until ${CAMPAIGN.until}:</b> <b>${CAMPAIGN.pct}% off</b> ${CAMPAIGN.auto ? '<b>everything</b>, no code needed' : `now with code <b>${CAMPAIGN.code}</b>`} + <b>${CAMPAIGN.cashback}% cashback</b> in store</span>
-        <span class="ticker__item"><span class="ticker__dot" style="--c:var(--green)"></span><a href="index.html#club"><b>+${CAMPAIGN.cashback}% back</b> on what you buy, as a store voucher →</a></span>` : `<span class="ticker__item"><span class="ticker__dot" style="--c:var(--sun)"></span>Delivery anywhere in Lebanon for <b>5 $</b></span>`}
+        <span class="ticker__item"><span class="ticker__dot" style="--c:var(--green)"></span><a href="index.html#club"><b>+${CAMPAIGN.cashback}% back</b> on what you buy, as a store voucher →</a></span>` : `${CAMPAIGN.voucherActive ? `<span class="ticker__item"><span class="ticker__dot" style="--c:var(--green)"></span><b>Got a ${CAMPAIGN.cashback}% voucher?</b> Use it in our store in Mazraat Yachouh until <b>${CAMPAIGN.voucherUntil}</b></span>` : ''}<span class="ticker__item"><span class="ticker__dot" style="--c:var(--sun)"></span>Delivery anywhere in Lebanon for <b>5 $</b></span>`}
         <span class="ticker__item"><span class="ticker__dot" style="--c:var(--pink)"></span>Holiday wishlists are open — find the perfect gift with our <b>Gift Finder</b></span>
         <span class="ticker__item"><span class="ticker__dot" style="--c:var(--blue)"></span>Visit our store in <b>Mazraat Yachouh</b></span>
         <span class="ticker__item"><span class="ticker__dot" style="--c:var(--red)"></span>Up to <b>${maxOff}% off</b> in the Offer Zone</span>`).join('')}
@@ -1024,7 +1029,7 @@
   }
 
   window.ENF = {
-    P, byId, COLORS, colorVars, hashColor, CATEGORIES, AGES, BRANDS, CHARACTERS,
+    P, byId, COLORS, colorVars, hashColor, CATEGORIES, AGES, BRANDS, CHARACTERS, isSummer,
     tillo, brandMatch, brandLogo, imgOf, imgLg, gallery, galleryHTML, descHTML, loadDetail, productUrl, priceHTML, offPct, isLarge, deliveryFor, largeFee, codeLine, codePrice, titleCase, addToCart, getCart: () => cart, setCart: c => { cart = c; store.set('enf_cart', cart); renderCart(); syncCounts(); }, CAMPAIGN, cartTotal, icon, balloon, starSvg, esc, money, brandName, card, shopUrl,
     observeReveals, initRail, burst, toast, NEW_IDS, getFavs: () => favs,
   };
