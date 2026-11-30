@@ -3,6 +3,7 @@
  * Cashback voucher QR code: each voucher has its own code, shown as a QR code in the customer's emails.
  * Staff scan it with a phone signed in to WordPress (shop manager or administrator) and tap "Accept":
  * it then works only once, and the WooCommerce order gets a note saying when and by whom it was used.
+ * Vouchers stay usable until the end of 25 December, even though the 20% off ended on 30 November.
  * Opening the link never uses the voucher by itself (only the staff button does), so email link checkers
  * and customers opening their own QR code change nothing.
  */
@@ -55,7 +56,7 @@ function enf_voucher_used( $order ) {
 function enf_voucher_state( $order ) {
     if ( enf_voucher_used( $order ) ) { return 'used'; }
     if ( $order->has_status( array( 'cancelled', 'refunded', 'failed', 'trash' ) ) ) { return 'cancelled'; }
-    if ( ! enf_discount_active() ) { return 'expired'; }
+    if ( ! enf_cashback_usable() ) { return 'expired'; }
     return $order->has_status( 'completed' ) ? 'ready' : 'unpaid';
 }
 

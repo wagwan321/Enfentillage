@@ -15,8 +15,9 @@
      To bring them back: set OLD_PHOTOS to the library's new address, e.g. 'https://shop.enfantillagestore.com/wp-content/uploads/'. */
   /* the 30% campaign: 20% off everything + 10% of what you spend back as a voucher for the store (earned by buying).
      Change the code or the numbers here and the whole site follows. */
-  // limited time: until the end of 25 December 2026 (Beirut time); after that the offer banner and Tillo's reminder switch off
-  const CAMPAIGN = { code: 'TILLO20', pct: 20, cashback: 10, until: '25 December', active: Date.now() < Date.parse('2026-12-26T00:00:00+02:00') && !/[?&]campaign=off\b/.test(location.search) };
+  // limited time: 20% off ends tonight, at midnight on 30 November 2026 (Beirut time); after that the offer banner and Tillo's reminder switch off.
+  // Vouchers already earned stay usable in the store until 25 December (voucherUntil).
+  const CAMPAIGN = { code: 'TILLO20', pct: 20, cashback: 10, until: 'tonight', voucherUntil: '25 December', active: Date.now() < Date.parse('2026-12-01T00:00:00+02:00') && !/[?&]campaign=off\b/.test(location.search) };
   // everything that mentions the 30% / 10% cashback checks CAMPAIGN.active (preview the after-state with ?campaign=off).
   // auto: the checkout applies the 20% by itself (prices on the site are already reduced, no code). Until the
   // updated WordPress plugin reports it, the site keeps the old wording with the TILLO20 code.

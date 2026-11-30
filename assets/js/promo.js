@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Welcome pop-up for the limited-time 30% offer (until 25 December):
+   Welcome pop-up for the limited-time 30% offer (ends at midnight on 30 November):
    30% back = 20% off everything + 10% of what you spend back as a voucher for the store.
    (The cashback is earned by buying: nothing is handed out before a purchase.)
    Shows when someone arrives; once closed it stays away for the rest of that visit, and comes back on the next one.
@@ -21,7 +21,7 @@ document.addEventListener('site:ready', () => {
   const preview = /[?&]promo-popup\b/.test(location.search);
   if (!preview && visit.get(SEEN_KEY)) return;
 
-  const END = Date.parse('2026-12-26T00:00:00+02:00');
+  const END = Date.parse('2026-12-01T00:00:00+02:00');
   const days = Math.max(1, Math.ceil((END - Date.now()) / 86400000));
   const left = days === 1 ? 'Last day!' : `${days} days left`;
   // three favourites with photos (falls back to other in-stock toys)
@@ -55,7 +55,7 @@ document.addEventListener('site:ready', () => {
           </li>
           <li style="--c:var(--green);--c-soft:var(--green-soft)">
             <span class="promo-pop__num">+${C.cashback}%</span>
-            <span><b>Back after you buy</b><small>${C.cashback}% of what you spend comes back as a store voucher in your order email. Use it in our store by ${esc(C.until)}.</small></span>
+            <span><b>Back after you buy</b><small>${C.cashback}% of what you spend comes back as a store voucher in your order email. Use it in our store by ${esc(C.voucherUntil)}.</small></span>
           </li>
         </ul>
         <a class="btn btn--red promo-pop__cta" href="${shopUrl({ promo: 1 })}" data-promo-close>Shop the offer ${icon('arrow', 'icon', 2.6)}</a>
