@@ -5,7 +5,10 @@
    ========================================================================== */
 document.addEventListener('site:ready', () => {
   'use strict';
-  const { P, colorVars, CATEGORIES, AGES, BRANDS, CHARACTERS, brandMatch, icon, balloon, esc, card, getFavs, NEW_IDS } = window.ENF;
+  const { P, colorVars, CATEGORIES, AGES, BRANDS, CHARACTERS, brandMatch, icon, balloon, esc, card, getFavs, NEW_IDS, fixQuery, searchHit } = window.ENF;
+  // search words with typos fixed from the shop's own words ("bdby" → "baby"), worked out once per search
+  let qFix = { key: null };
+  const searchFix = () => { if (qFix.key !== st.q) qFix = { key: st.q, ...fixQuery(st.q) }; return qFix; };
   const $ = s => document.querySelector(s);
   const STORE_CATEGORIES = window.ENF_COMMERCE?.categories || [];
   const ALL_CATEGORIES = [...CATEGORIES, ...STORE_CATEGORIES];
@@ -46,7 +49,7 @@ document.addEventListener('site:ready', () => {
   };
   function passes(p, skip) {
     for (const k of ['cat', 'age', 'brand', 'char']) if (k !== skip && st[k].length && !TESTS[k](p)) return false;
-    if (st.q) { const s = (p.n + ' ' + p.b).toLowerCase(); if (!st.q.toLowerCase().split(/\s+/).every(t => s.includes(t))) return false; }
+    if (st.q && !searchHit(p, searchFix().terms)) return false;
     if (!p.s && !st.out && !st.fav) return false;   // sold-out toys only when asked for (or saved)
     if (st.sale && !p.o) return false;
     if (st.fav && !getFavs().has(p.id)) return false;
@@ -75,7 +78,7 @@ document.addEventListener('site:ready', () => {
     if (st.fav) { title = 'Your Wishlist'; sub = 'All the toys you’ve hearted, saved in this browser'; color = 'pink'; }
     else if (st.sale) { title = 'Offer Zone'; sub = window.ENF.CAMPAIGN.auto ? `Everything is ${window.ENF.CAMPAIGN.pct}% off until ${window.ENF.CAMPAIGN.until}, no code needed` : window.ENF.CAMPAIGN.active ? `Real savings on top toys, plus ${window.ENF.CAMPAIGN.pct}% off with code ${window.ENF.CAMPAIGN.code} until ${window.ENF.CAMPAIGN.until}` : 'Real savings on top toys'; color = 'red'; }
     else if (st.promo && !st.q && !st.cat.length && !st.age.length && !st.brand.length && !st.char.length) { const C = window.ENF.CAMPAIGN; title = `${C.pct}% off everything`; sub = C.auto ? `No code needed: prices already include ${C.pct}% off, plus ${C.cashback}% back as a store voucher. Until ${C.until}!` : `Use code ${C.code} at checkout, plus ${C.cashback}% back as a store voucher. Until ${C.until}!`; color = 'red'; }
-    else if (st.q) { title = `“${st.q}”`; sub = 'Search results'; color = 'navy'; }
+    else if (st.q) { const f = searchFix(); title = `“${f.fixed ? f.q : st.q}”`; sub = f.fixed ? `Showing results for “${f.q}” (you searched “${st.q}”)` : 'Search results'; color = 'navy'; }
     else if (h) { title = h.name; sub = `Toys, playsets and goodies starring ${h.name}`; color = h.color; }
     else if (b) { title = b.name; sub = `Shop the ${b.name} collection at Enfantillage`; color = b.color; }
     else if (a) { title = `Ages ${a.num}`; sub = `${a.label} — hand-picked for this stage`; color = a.color; }

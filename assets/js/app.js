@@ -847,6 +847,72 @@
   /* ==========================================================================
      Search: animated placeholder + live suggestions
      ========================================================================== */
+  /* ==========================================================================
+     Spelling fix for search: a typo like "bdby", "legoo" or "barbei" is matched to the closest real word
+     from the shop's own toy names, brands, characters and categories (no guessing of meanings).
+     ========================================================================== */
+  let SPELL = null;
+  // "PJ Masks", "Play-Doh", "Hot Wheels" also match when typed as one word (pjmasks, playdoh, hotwheels)
+  const compactText = s => s.replace(/[ \t\-–'’.&]+/g, '');
+  function searchHit(p, terms) {
+    const s = (p.n + ' ' + p.b).toLowerCase();
+    let c = null;
+    return terms.every(t => s.includes(t) || (c === null ? (c = compactText(s)) : c).includes(t));
+  }
+  function spellIndex() {
+    if (SPELL) return SPELL;
+    const freq = new Map();
+    const add = text => String(text || '').toLowerCase().split(/[^a-z0-9]+/).forEach(w => { if (w.length >= 3 && !/^\d+$/.test(w)) freq.set(w, (freq.get(w) || 0) + 1); });
+    P.forEach(p => { add(p.n); add(p.b); add(brandName(p.b)); });
+    [...CATEGORIES, ...CHARACTERS, ...BRANDS].forEach(x => { add(x.name); add(x.key); });
+    const text = '\n' + P.map(p => (p.n + ' ' + p.b + ' ' + brandName(p.b)).toLowerCase()).join('\n');
+    SPELL = { freq, words: [...freq.keys()], text, compact: compactText(text), cache: new Map() };
+    return SPELL;
+  }
+  // edit distance with swapped neighbours counting as one typo (Damerau-Levenshtein, optimal string alignment)
+  function typoDistance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+        cur.push(v); if (v < best) best = v;
+      }
+      if (best > max) return max + 1;
+      prev2 = prev; prev = cur;
+    }
+    return prev[b.length];
+  }
+  function fixWord(w) {
+    const S = spellIndex();
+    if (w.length < 3 || /\d/.test(w) || S.text.includes(w) || S.compact.includes(w)) return w;   // short, numbers, or already found somewhere
+    if (S.cache.has(w)) return S.cache.get(w);
+    // one typo for short words, two for long ones; short words must also keep their first letter
+    const max = w.length <= 6 ? 1 : 2;
+    let best = w, bestD = max + 1, bestScore = -1;
+    for (const cand of S.words) {
+      if (w.length <= 4 && cand[0] !== w[0]) continue;
+      const d = typoDistance(w, cand, Math.min(max, bestD));
+      if (d > max) continue;
+      // closest first; then the same first letter; then the most common word in the shop
+      const score = (cand[0] === w[0] ? 1e6 : 0) + S.freq.get(cand);
+      if (d < bestD || (d === bestD && score > bestScore)) { best = cand; bestD = d; bestScore = score; }
+    }
+    const out = bestD <= max ? best : w;
+    S.cache.set(w, out);
+    return out;
+  }
+  // "bdby walker" → { q: 'baby walker', fixed: true }
+  function fixQuery(q) {
+    const words = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const out = words.map(fixWord);
+    return { q: out.join(' '), terms: out, fixed: out.some((w, i) => w !== words[i]) };
+  }
+
   function initSearch() {
     const wrap = document.getElementById('search');
     const input = wrap.querySelector('input');
@@ -876,15 +942,17 @@
           <div class="suggest__label">Trending toys</div>${P.filter(p => p.s).slice(0, 4).map(itemHTML).join('')}`;
         return;
       }
-      const terms = q.split(/\s+/);
-      const hit = p => { const s = (p.n + ' ' + p.b).toLowerCase(); return terms.every(t => s.includes(t)); };
-      const prods = P.filter(hit).sort((a, b) => b.s - a.s).slice(0, 6);
-      const brands = BRANDS.filter(b => b.name.toLowerCase().includes(q)).slice(0, 4).map(b => [b.name, { brand: b.key }]);
-      const chars = CHARACTERS.filter(c => c.name.toLowerCase().includes(q)).slice(0, 3).map(c => [c.name, { char: c.key }]);
-      const cats = CATEGORIES.filter(c => c.name.toLowerCase().includes(q)).slice(0, 3).map(c => [c.name, { cat: c.key }]);
+      // typos are fixed from the shop's own words ("bdby" → "baby")
+      const fix = fixQuery(q);
+      const terms = fix.terms, fq = fix.q;
+      const prods = P.filter(p => searchHit(p, terms)).sort((a, b) => b.s - a.s).slice(0, 6);
+      const brands = BRANDS.filter(b => b.name.toLowerCase().includes(fq)).slice(0, 4).map(b => [b.name, { brand: b.key }]);
+      const chars = CHARACTERS.filter(c => c.name.toLowerCase().includes(fq)).slice(0, 3).map(c => [c.name, { char: c.key }]);
+      const cats = CATEGORIES.filter(c => c.name.toLowerCase().includes(fq)).slice(0, 3).map(c => [c.name, { cat: c.key }]);
       const chips = [...cats, ...chars, ...brands];
-      box.innerHTML = (chips.length ? `<div class="suggest__label">Jump to</div><div class="suggest__chips">${chips.map(([t, p]) => `<a class="suggest__chip" href="${shopUrl(p)}">${esc(t)}</a>`).join('')}</div>` : '') +
-        (prods.length ? `<div class="suggest__label">Toys</div>${prods.map(itemHTML).join('')}<a class="suggest__chip" style="display:block;text-align:center;margin:8px" href="${shopUrl({ q: input.value.trim() })}">See all results for “${esc(input.value.trim())}”</a>`
+      box.innerHTML = (fix.fixed && (prods.length || chips.length) ? `<div class="suggest__label">Showing results for “${esc(fq)}”</div>` : '') +
+        (chips.length ? `<div class="suggest__label">Jump to</div><div class="suggest__chips">${chips.map(([t, p]) => `<a class="suggest__chip" href="${shopUrl(p)}">${esc(t)}</a>`).join('')}</div>` : '') +
+        (prods.length ? `<div class="suggest__label">Toys</div>${prods.map(itemHTML).join('')}<a class="suggest__chip" style="display:block;text-align:center;margin:8px" href="${shopUrl({ q: input.value.trim() })}">See all results for “${esc(fix.fixed ? fq : input.value.trim())}”</a>`
           : `<div class="suggest__empty">No toys found for “${esc(input.value)}” — try another word!</div>`);
     }
     const itemHTML = p => `<a class="suggest__item" href="${productUrl(p)}"><img src="${esc(p.i)}" alt=""><span><small>${esc(brandName(p.b))}</small>${esc(p.n)}</span><b>${!p.s ? 'Sold out' : p.p ? money(p.p) : 'Ask'}</b></a>`;
@@ -1029,7 +1097,7 @@
   }
 
   window.ENF = {
-    P, byId, COLORS, colorVars, hashColor, CATEGORIES, AGES, BRANDS, CHARACTERS, isSummer,
+    P, byId, COLORS, colorVars, hashColor, CATEGORIES, AGES, BRANDS, CHARACTERS, isSummer, fixQuery, searchHit,
     tillo, brandMatch, brandLogo, imgOf, imgLg, gallery, galleryHTML, descHTML, loadDetail, productUrl, priceHTML, offPct, isLarge, deliveryFor, largeFee, codeLine, codePrice, titleCase, addToCart, getCart: () => cart, setCart: c => { cart = c; store.set('enf_cart', cart); renderCart(); syncCounts(); }, CAMPAIGN, cartTotal, icon, balloon, starSvg, esc, money, brandName, card, shopUrl,
     observeReveals, initRail, burst, toast, NEW_IDS, getFavs: () => favs,
   };
