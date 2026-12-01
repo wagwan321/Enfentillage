@@ -116,7 +116,9 @@ document.addEventListener('site:ready', () => {
   let xmas = new Date(now.getFullYear(), 11, 25);
   if (now > new Date(now.getFullYear(), 11, 25, 23, 59)) xmas = new Date(now.getFullYear() + 1, 11, 25);
   const days = Math.ceil((xmas - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
-  const countdown = days <= 0 ? 'Merry Christmas!' : days === 1 ? '1 day until Christmas!' : `${days} days until Christmas`;
+  // 26–31 December: holiday wishes instead of a countdown to next Christmas
+  const afterXmas = now.getMonth() === 11 && now.getDate() > 25;
+  const countdown = afterXmas ? 'Happy holidays & happy New Year!' : days <= 0 ? 'Merry Christmas!' : days === 1 ? '1 day until Christmas!' : `${days} days until Christmas`;
 
   /* ======================= announcements ======================= */
   const track = $('.ticker__track');
