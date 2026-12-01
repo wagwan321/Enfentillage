@@ -887,29 +887,37 @@
     }
     return prev[b.length];
   }
-  function fixWord(w) {
+  function fixWord(w, loose) {
     const S = spellIndex();
-    if (w.length < 3 || /\d/.test(w) || S.text.includes(w) || S.compact.includes(w)) return w;   // short, numbers, or already found somewhere
-    if (S.cache.has(w)) return S.cache.get(w);
-    // one typo for short words, two for long ones; short words must also keep their first letter
-    const max = w.length <= 6 ? 1 : 2;
+    if (w.length < 3 || /\d/.test(w) || S.text.includes(w)) return w;   // short, numbers, or already found somewhere
+    const key = (loose ? '~' : '') + w;
+    if (S.cache.has(key)) return S.cache.get(key);
+    // careful pass: one typo for short words, two for long ones, short words keep their first letter.
+    // loose pass (only when the careful one finds no toys): two typos from 5 letters, any first letter.
+    const max = loose ? (w.length <= 4 ? 1 : 2) : (w.length <= 6 ? 1 : 2);
     let best = w, bestD = max + 1, bestScore = -1;
     for (const cand of S.words) {
-      if (w.length <= 4 && cand[0] !== w[0]) continue;
+      if (!loose && w.length <= 4 && cand[0] !== w[0]) continue;
       const d = typoDistance(w, cand, Math.min(max, bestD));
       if (d > max) continue;
       // closest first; then the same first letter; then the most common word in the shop
       const score = (cand[0] === w[0] ? 1e6 : 0) + S.freq.get(cand);
       if (d < bestD || (d === bestD && score > bestScore)) { best = cand; bestD = d; bestScore = score; }
     }
+    // no close word: keep it as typed (joined names like "playdoh" or "hotwheels" still match as one word)
     const out = bestD <= max ? best : w;
-    S.cache.set(w, out);
+    S.cache.set(key, out);
     return out;
   }
   // "bdby walker" → { q: 'baby walker', fixed: true }
   function fixQuery(q) {
     const words = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const out = words.map(fixWord);
+    const found = terms => P.some(p => searchHit(p, terms));
+    let out = words.map(w => fixWord(w, false));
+    if (words.length && !found(out)) {
+      const loose = words.map(w => fixWord(w, true));
+      if (found(loose)) out = loose;
+    }
     return { q: out.join(' '), terms: out, fixed: out.some((w, i) => w !== words[i]) };
   }
 
