@@ -67,7 +67,7 @@ window.ENF_COMMERCE.ready = (async () => {
       // during the automatic discount the old price is the crossed-out one; the discount per toy is rounded
       // like the store (0.1 $), exactly as the checkout plugin computes it
       const off = state.autoDiscount && price > 0 ? Math.round(price * state.autoDiscount / 10) / 10 : 0;
-      return { ...old, id: raw.id, n: name, p: off ? Math.round((price - off) * 100) / 100 : price, o: off ? price : regular > price ? regular : 0,
+      return { ...old, id: raw.id, n: name, k: typeof raw.sku === 'string' ? raw.sku.toLowerCase().slice(0, 40) : '', p: off ? Math.round((price - off) * 100) / 100 : price, o: off ? price : regular > price ? regular : 0,
         s: !!raw.is_in_stock && !!raw.is_purchasable, v: raw.type === 'variable', big: large.has(raw.id) || large.has(raw.parent),
         b: raw.brands?.length ? text(raw.brands[0].name).toUpperCase() : (name.split(/\s+[–—-]\s+/).length > 1 ? name.split(/\s+[–—-]\s+/)[0].toUpperCase() : old?.b || ''),
         c: [...(raw.site_category ? [raw.site_category] : old?.c || []), ...raw.categories.map(c => 'wc-' + c.id)], a: ages, h: old?.h || [],

@@ -7,6 +7,20 @@ document.addEventListener('site:ready', () => {
   'use strict';
   const { P, colorVars, CATEGORIES, AGES, BRANDS, CHARACTERS, brandMatch, icon, balloon, esc, card, getFavs, NEW_IDS, fixQuery, searchHit } = window.ENF;
   // search words with typos fixed from the shop's own words ("bdby" → "baby"), worked out once per search
+  // a box barcode (8–14 digits) with no toy found by name or item code: ask the store which toy it is, then open it
+  let barcodeState = '';
+  function lookupBarcode() {
+    const code = (st.q || '').trim();
+    if (!/^\d{8,14}$/.test(code) || results().length || barcodeState) return;
+    barcodeState = 'looking';
+    fetch('/api/commerce?resource=barcode&code=' + encodeURIComponent(code), { headers: { Accept: 'application/json' } })
+      .then(r => r.ok ? r.json() : { id: null })
+      .then(({ id }) => {
+        if (Number.isSafeInteger(id) && id > 0) { location.replace('product.html?id=' + id); return; }
+        barcodeState = 'none'; renderHero();
+      })
+      .catch(() => { barcodeState = 'none'; renderHero(); });
+  }
   let qFix = { key: null };
   const searchFix = () => { if (qFix.key !== st.q) qFix = { key: st.q, ...fixQuery(st.q) }; return qFix; };
   const $ = s => document.querySelector(s);
@@ -78,6 +92,8 @@ document.addEventListener('site:ready', () => {
     if (st.fav) { title = 'Your Wishlist'; sub = 'All the toys you’ve hearted, saved in this browser'; color = 'pink'; }
     else if (st.sale) { title = 'Offer Zone'; sub = window.ENF.CAMPAIGN.auto ? `Everything is ${window.ENF.CAMPAIGN.pct}% off until ${window.ENF.CAMPAIGN.until}, no code needed` : window.ENF.CAMPAIGN.active ? `Real savings on top toys, plus ${window.ENF.CAMPAIGN.pct}% off with code ${window.ENF.CAMPAIGN.code} until ${window.ENF.CAMPAIGN.until}` : 'Real savings on top toys'; color = 'red'; }
     else if (st.promo && !st.q && !st.cat.length && !st.age.length && !st.brand.length && !st.char.length) { const C = window.ENF.CAMPAIGN; title = `${C.pct}% off everything`; sub = C.auto ? `No code needed: prices already include ${C.pct}% off, plus ${C.cashback}% back as a store voucher. Until ${C.until}!` : `Use code ${C.code} at checkout, plus ${C.cashback}% back as a store voucher. Until ${C.until}!`; color = 'red'; }
+    else if (st.q && barcodeState === 'looking') { title = `Barcode ${st.q}`; sub = 'Looking up this barcode…'; color = 'navy'; }
+    else if (st.q && barcodeState === 'none') { title = `Barcode ${st.q}`; sub = 'No toy on the website has this barcode yet'; color = 'navy'; }
     else if (st.q) { const f = searchFix(); title = `“${f.fixed ? f.q : st.q}”`; sub = f.fixed ? `Showing results for “${f.q}” (you searched “${st.q}”)` : 'Search results'; color = 'navy'; }
     else if (h) { title = h.name; sub = `Toys, playsets and goodies starring ${h.name}`; color = h.color; }
     else if (b) { title = b.name; sub = `Shop the ${b.name} collection at Enfantillage`; color = b.color; }
@@ -175,6 +191,7 @@ document.addEventListener('site:ready', () => {
     renderActive();
     renderGrid(false);
     window.ENF.observeReveals();
+    lookupBarcode();
   }
 
   /* ---------- events ---------- */

@@ -4,11 +4,14 @@ const FIELDS = 'id,name,type,parent,permalink,prices,is_in_stock,is_purchasable,
 // Store API conditionally populates images/options only when their root fields are requested.
 // Compact the response after fetching; nested _fields alone can silently omit those fields.
 // Catalog cards need one thumbnail; full galleries and descriptions load per product.
-const CATALOG_FIELDS = 'id,name,type,parent,prices,is_in_stock,is_purchasable,images,categories,brands,attributes,variations,add_to_cart';
+const CATALOG_FIELDS = 'id,name,type,parent,sku,prices,is_in_stock,is_purchasable,images,categories,brands,attributes,variations,add_to_cart';
+// item codes (SKU) and box barcodes: letters, digits, - . / only
+const codePattern = /^[0-9A-Za-z][0-9A-Za-z\-./]{2,39}$/;
 function catalogProduct(p, paths = new Map()) {
   const {id,name,type,parent,prices,is_in_stock,is_purchasable,categories}=p;
   const site_category = websiteCategory({ name, paths: (categories||[]).map(c => paths.get(c.id) || String(c.name || '')) }).key;
-  return {id,name,type,parent,site_category,prices:{price:prices?.price,regular_price:prices?.regular_price,currency_code:prices?.currency_code,currency_minor_unit:prices?.currency_minor_unit},is_in_stock,is_purchasable,categories:(categories||[]).map(c=>({id:c.id,name:c.name})),
+  const sku = typeof p.sku === 'string' && codePattern.test(p.sku) ? p.sku : '';
+  return {id,name,type,parent,sku,site_category,prices:{price:prices?.price,regular_price:prices?.regular_price,currency_code:prices?.currency_code,currency_minor_unit:prices?.currency_minor_unit},is_in_stock,is_purchasable,categories:(categories||[]).map(c=>({id:c.id,name:c.name})),
     images:(p.images||[]).slice(0,1).map(i=>({src:i.thumbnail||i.src})),
     brands:(p.brands||[]).map(b=>({name:b.name})),
     attributes:(p.attributes||[]).filter(a=>a.has_variations).map(a=>({name:a.name,has_variations:true,terms:(a.terms||[]).map(t=>({name:t.name,slug:t.slug}))})),
@@ -106,6 +109,16 @@ async function readStoreStatus(config, fetcher = fetch) {
     };
   } catch { return none; }
 }
+// Which toy has this box barcode or item code (asked from the WordPress checkout plugin). null when none.
+async function readBarcode(config, code, fetcher = fetch) {
+  if (typeof code !== 'string' || !codePattern.test(code)) throw new Error('Invalid code');
+  const url = new URL('/wp-json/enfantillage/v1/barcode', config.storeUrl);
+  url.searchParams.set('code', code);
+  const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error('Store unavailable');
+  const body = await response.json();
+  return Number.isSafeInteger(body?.id) && body.id > 0 ? body.id : null;
+}
 async function readAutoDiscount(config, fetcher = fetch) { return (await readStoreStatus(config, fetcher)).autoDiscount; }
 async function handler(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -123,6 +136,12 @@ async function handler(req, res) {
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
       return res.status(200).json({ product });
     }
+    if (req.query.resource === 'barcode') {
+      if (typeof req.query.code !== 'string' || !codePattern.test(req.query.code)) return res.status(400).json({ error: 'Invalid code' });
+      const id = await readBarcode(config, req.query.code);
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300');
+      return res.status(200).json({ id });
+    }
     if (req.query.resource !== 'catalog') return res.status(404).json({ error: 'Not found' });
     const products = await readProducts(config);
     // The CDN keeps a copy for 5 minutes and keeps serving it instantly while it refreshes in the
@@ -133,6 +152,7 @@ async function handler(req, res) {
 }
 module.exports = handler;
 module.exports.settings = settings;
+module.exports.readBarcode = readBarcode;
 module.exports.readProducts = readProducts;
 module.exports.readProduct = readProduct;
 

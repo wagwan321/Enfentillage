@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Enfantillage Checkout Handoff
  * Description: An opt-in cart handoff to WooCommerce checkout, 5 $ Lebanon delivery (15 $ with a large item), COD and manually confirmed Whish payments, cashback vouchers with a one-time QR code. Disabled until explicitly enabled by an administrator.
- * Version: 0.11.0
+ * Version: 0.12.0
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
  */
@@ -141,6 +141,26 @@ add_action( 'admin_menu', function () {
     } );
 } );
 
+// The toy for a box barcode or an item code; a variation gives its main product. 0 when there is none
+// or it isn't on sale on the website (draft, private, hidden from the catalogue).
+function enf_product_id_by_code( $code ) {
+    if ( ! function_exists( 'wc_get_product' ) ) { return 0; }
+    $id = 0;
+    if ( preg_match( '/^\d{8,14}$/', $code ) ) {
+        if ( function_exists( 'wc_get_product_id_by_global_unique_id' ) ) { $id = (int) wc_get_product_id_by_global_unique_id( $code ); }
+        if ( ! $id ) {
+            $ids = get_posts( array( 'post_type' => array( 'product', 'product_variation' ), 'post_status' => 'publish', 'fields' => 'ids',
+                'posts_per_page' => 1, 'no_found_rows' => true, 'meta_key' => '_global_unique_id', 'meta_value' => $code ) );
+            $id = $ids ? (int) $ids[0] : 0;
+        }
+    }
+    if ( ! $id && function_exists( 'wc_get_product_id_by_sku' ) ) { $id = (int) wc_get_product_id_by_sku( $code ); }
+    $product = $id ? wc_get_product( $id ) : null;
+    if ( $product && $product->is_type( 'variation' ) ) { $product = wc_get_product( $product->get_parent_id() ); }
+    if ( ! $product || 'publish' !== $product->get_status() || 'hidden' === $product->get_catalog_visibility() ) { return 0; }
+    return (int) $product->get_id();
+}
+
 // Public readiness signal contains no keys, orders or customer information.
 add_action( 'rest_api_init', function () {
     register_rest_route( 'enfantillage/v1', '/checkout-status', array(
@@ -154,6 +174,18 @@ add_action( 'rest_api_init', function () {
                 'discount' => enf_discount_active() ? array( 'pct' => ENF_DISCOUNT_PCT, 'until' => '2026-11-30' ) : null,
             ) );
             $response->header( 'Cache-Control', 'no-store' );
+            return $response;
+        },
+    ) );
+    // Barcode search: the website asks which toy has this box barcode (WooCommerce "GTIN, UPC, EAN or ISBN" field)
+    // or item code (SKU). Public and read-only: it only ever returns the ID of a published, visible toy.
+    register_rest_route( 'enfantillage/v1', '/barcode', array(
+        'methods' => 'GET', 'permission_callback' => '__return_true',
+        'args' => array( 'code' => array( 'required' => true, 'validate_callback' => function ( $v ) { return is_string( $v ) && preg_match( '/^[0-9A-Za-z][0-9A-Za-z\-\.\/]{2,39}$/', $v ); } ) ),
+        'callback' => function ( $request ) {
+            $id = enf_product_id_by_code( (string) $request->get_param( 'code' ) );
+            $response = new WP_REST_Response( array( 'id' => $id ?: null ) );
+            $response->header( 'Cache-Control', 'public, max-age=60' );
             return $response;
         },
     ) );

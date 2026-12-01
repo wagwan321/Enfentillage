@@ -91,3 +91,9 @@ The client confirmed TILLO20 (20% off), 10% in-store cashback, gift wrapping and
   - opening the link never uses the voucher (only the staff button does), and vouchers of cancelled, refunded or failed orders, or after 25 December 2026, cannot be accepted;
   - two phones tapping at the same moment cannot both accept it (a unique `enf_voucher_used_<order id>` option is the lock).
 - To type a code by hand, open `https://enfantillagestore.com/?enfv=` while signed in.
+
+## 0.12.0: search by barcode or item code
+
+- New public, read-only route `GET /wp-json/enfantillage/v1/barcode?code=…` returns `{ "id": 57351 }` (or `null`). It looks the code up in WooCommerce's barcode field ("GTIN, UPC, EAN or ISBN"), then in the SKU. A variation gives its main product. Only published toys that aren't hidden from the catalogue are returned.
+- The website's search finds item codes (SKU) directly. A typed or scanned box barcode (8–14 digits) is looked up through this route, and the toy's page opens.
+- On 1 December 2026, 236 of the 1,523 toys in stock had a box barcode filled in. To add one: edit the product → Inventory → "GTIN, UPC, EAN or ISBN".
