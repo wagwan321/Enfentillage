@@ -264,15 +264,16 @@ document.addEventListener('site:ready', () => {
   }))));
 
   function sizeCanvas() { W = innerWidth; H = innerHeight; canvas.width = W; canvas.height = H; }
-  function seed() { flakes = Array.from({ length: Math.round(Math.min(130, W / 10)) }, () => flake(true)); }
+  // light snowfall: about 17 flakes on a phone, at most 45 on a big screen
+  function seed() { flakes = Array.from({ length: Math.round(Math.min(45, W / 22)) }, () => flake(true)); }
   function flake(anywhere) {
     // small flakes are common, big ones rarer (and fall a bit faster, as if closer)
-    const roll = Math.random(), size = roll < 0.45 ? 0 : roll < 0.78 ? 1 : roll < 0.94 ? 2 : 3;
+    const roll = Math.random(), size = roll < 0.6 ? 0 : roll < 0.9 ? 1 : roll < 0.98 ? 2 : 3;
     const img = FLAKES[size * 3 + Math.floor(Math.random() * 3)];
     const k = img.width / 16;
     return { x: Math.random() * W, y: anywhere ? Math.random() * H : -24, img, half: img.width / 2,
-             vy: 0.45 + k * 0.38, sway: Math.random() * 6.28, swaySpeed: 0.006 + Math.random() * 0.014,
-             rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.028, a: 0.7 + Math.random() * 0.3, k };
+             vy: 0.35 + k * 0.3, sway: Math.random() * 6.28, swaySpeed: 0.006 + Math.random() * 0.014,
+             rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.028, a: 0.45 + Math.random() * 0.3, k };
   }
   function draw(t) {
     const dt = Math.min(48, t - (last || t)) / 16.7; last = t;
@@ -298,18 +299,12 @@ document.addEventListener('site:ready', () => {
   function start() { if (!raf && !document.hidden) { last = 0; raf = requestAnimationFrame(draw); } }
   function stop() { cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, W, H); }
 
-  let snowOn = store.get('enf_snow') !== 'off' && !reduce;
+  // always on (gentle), except for visitors who asked their device for less motion
+  const snowOn = !reduce;
   sizeCanvas(); seed();
   // phones fire "resize" when the address bar hides; only re-seed when the width really changes
   addEventListener('resize', () => { const w = W; sizeCanvas(); if (Math.abs(innerWidth - w) > 40) seed(); });
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : snowOn && start()));
   if (snowOn) start();
 
-  const btn = document.createElement('button');
-  btn.className = 'xmas-snow-toggle';
-  btn.type = 'button';
-  const label = () => { btn.innerHTML = `<span aria-hidden="true">❄</span> ${snowOn ? 'Snow on' : 'Snow off'}`; btn.setAttribute('aria-pressed', snowOn); btn.setAttribute('aria-label', snowOn ? 'Turn snow off' : 'Turn snow on'); };
-  label();
-  btn.addEventListener('click', () => { snowOn = !snowOn; store.set('enf_snow', snowOn ? 'on' : 'off'); label(); snowOn ? start() : stop(); });
-  document.body.appendChild(btn);
 });
