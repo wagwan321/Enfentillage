@@ -962,7 +962,7 @@
       box.innerHTML = (fix.fixed && (prods.length || chips.length) ? `<div class="suggest__label">Showing results for “${esc(fq)}”</div>` : '') +
         (chips.length ? `<div class="suggest__label">Jump to</div><div class="suggest__chips">${chips.map(([t, p]) => `<a class="suggest__chip" href="${shopUrl(p)}">${esc(t)}</a>`).join('')}</div>` : '') +
         (prods.length ? `<div class="suggest__label">Toys</div>${prods.map(itemHTML).join('')}<a class="suggest__chip" style="display:block;text-align:center;margin:8px" href="${shopUrl({ q: input.value.trim() })}">See all results for “${esc(fix.fixed ? fq : input.value.trim())}”</a>`
-          : /^\d{8,14}$/.test(q) ? `<div class="suggest__empty">Barcode ${esc(q)}: press Enter to find the toy</div>`
+          : /^\d{8,14}$/.test(q.replace(/[\s-]/g, '')) && /^[\d\s-]+$/.test(q) ? `<div class="suggest__empty">Barcode ${esc(q.replace(/[\s-]/g, ''))}: press Enter to find the toy</div>`
           : `<div class="suggest__empty">No toys found for “${esc(input.value)}” — try another word!</div>`);
     }
     const itemHTML = p => `<a class="suggest__item" href="${productUrl(p)}"><img src="${esc(p.i)}" alt=""><span><small>${esc(brandName(p.b))}</small>${esc(p.n)}</span><b>${!p.s ? 'Sold out' : p.p ? money(p.p) : 'Ask'}</b></a>`;

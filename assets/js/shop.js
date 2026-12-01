@@ -10,7 +10,9 @@ document.addEventListener('site:ready', () => {
   // a box barcode (8–14 digits) with no toy found by name or item code: ask the store which toy it is, then open it
   let barcodeState = '';
   function lookupBarcode() {
-    const code = (st.q || '').trim();
+    // barcodes are printed with spaces ("1 96566 43736 4"): those count too
+    const raw = (st.q || '').trim();
+    const code = /^[\d\s-]+$/.test(raw) ? raw.replace(/[\s-]/g, '') : raw;
     if (!/^\d{8,14}$/.test(code) || results().length || barcodeState) return;
     barcodeState = 'looking';
     fetch('/api/commerce?resource=barcode&code=' + encodeURIComponent(code), { headers: { Accept: 'application/json' } })
