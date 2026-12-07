@@ -13,21 +13,24 @@
      Sold-out toys (p.r) had their photos in the old WordPress media library, which went offline when this
      site took over enfantillagestore.com. Until that library is back somewhere, they show a placeholder.
      To bring them back: set OLD_PHOTOS to the library's new address, e.g. 'https://shop.enfantillagestore.com/wp-content/uploads/'. */
-  /* the 30% campaign: 20% off everything + 10% of what you spend back as a voucher for the store (earned by buying).
-     Change the code or the numbers here and the whole site follows. */
-  // limited time: 20% off ends tonight, at midnight on 30 November 2026 (Beirut time); after that the offer banner and Tillo's reminder switch off.
-  // Vouchers already earned stay usable in the store until 25 December (voucherUntil).
-  const CAMPAIGN = { code: 'TILLO20', pct: 20, cashback: 10, until: 'tonight', voucherUntil: '25 December', active: Date.now() < Date.parse('2026-12-01T00:00:00+02:00') && !/[?&]campaign=off\b/.test(location.search) };
-  // after the offer: a reminder that vouchers already earned can be used in the store until 25 December
-  CAMPAIGN.voucherActive = !CAMPAIGN.active && Date.now() < Date.parse('2026-12-26T00:00:00+02:00');
+  /* the current offer: 15% off everything, taken off automatically by the checkout (no code), from midnight on
+     8 December 2026 (Beirut time). No end date yet: to end it, set OFFER_UNTIL (and ENF_DISCOUNT_UNTIL in the plugin).
+     until: shown as "until …" in the texts when set ('' = no end date). cashback: 0 = no voucher with this offer.
+     Change the numbers here and the whole site follows (the checkout plugin has the same numbers).
+     Preview before it starts with ?campaign=on, or without it with ?campaign=off. */
+  const OFFER_FROM = Date.parse('2026-12-08T00:00:00+02:00'), OFFER_UNTIL = Infinity;
+  const CAMPAIGN = { code: 'TILLO20', pct: 15, cashback: 0, until: '', voucherPct: 10, voucherUntil: '25 December',
+    active: (Date.now() >= OFFER_FROM || /[?&]campaign=on\b/.test(location.search)) && Date.now() < OFFER_UNTIL && !/[?&]campaign=off\b/.test(location.search) };
+  CAMPAIGN.till = CAMPAIGN.until ? ` until ${CAMPAIGN.until}` : '';
+  // the 10% vouchers earned in the 30% campaign (ended 30 November) stay usable in the store until 25 December
+  CAMPAIGN.voucherActive = Date.now() < Date.parse('2026-12-26T00:00:00+02:00');
   // pools, swim and beach toys: kept out of the home page's winter picks (they stay in the shop)
   const isSummer = p => !!p && (p.c || []).includes('outdoor') &&
     /\b(POOLS?|SWIM\w*|FLOAT\w*|GOGGLES?|AQUASHADES|SNORKEL\w*|INFLATABLE|LOUNGE\w*|BEACH|SAND|WATER|SPRINKLER\w*|SURF\w*|ARMBANDS?|LIFE ?JACKETS?|KICKBOARD|DIVE|DIVING|SUMMER|SPLASH\w*|SUNGLASSES|SPRAY|ARM ?BANDS?|RINGS?|PLAY CENTER|PUMPS?|FILTER\w*|SKIMMER|MASK|SOLAR|H2OGO|HOSE|PATCH\w*|SHARK|FISH)\b/i.test(p.n);
-  // everything that mentions the 30% / 10% cashback checks CAMPAIGN.active (preview the after-state with ?campaign=off).
-  // auto: the checkout applies the 20% by itself (prices on the site are already reduced, no code). Until the
-  // updated WordPress plugin reports it, the site keeps the old wording with the TILLO20 code.
-  CAMPAIGN.auto = CAMPAIGN.active && (window.ENF_COMMERCE?.autoDiscount || 0) > 0;
-  CAMPAIGN.how = CAMPAIGN.auto ? 'on everything, no code needed' : `with code ${CAMPAIGN.code}`;
+  // everything that mentions the offer checks CAMPAIGN.active. auto: the checkout takes it off by itself (no code;
+  // the old TILLO20 code is retired). The prices on the site show it once the WordPress plugin reports it.
+  CAMPAIGN.auto = CAMPAIGN.active;
+  CAMPAIGN.how = 'on everything, no code needed';
   const OLD_PHOTOS = '';
   const NO_PHOTO = 'assets/img/no-photo.svg';
   const MAP_URL = 'https://www.google.com/maps/search/?api=1&query=Enfantillage%2C%20Mazraat%20Yachouh%2C%20Lebanon';
@@ -425,7 +428,7 @@
     return `<div class="${cls}${p.o ? ' price--sale' : ''}">${p.o ? `<s>${money(p.o)}</s>` : ''}${p.v ? '<small>from</small> ' : ''}${money(p.p)}${codeLine(p)}</div>`;
   }
 
-  const offPct = p => !p.o ? 0 : CAMPAIGN.auto ? CAMPAIGN.pct : Math.round((1 - p.p / p.o) * 100);
+  const offPct = p => !p.o ? 0 : CAMPAIGN.auto && window.ENF_COMMERCE?.autoDiscount ? CAMPAIGN.pct : Math.round((1 - p.p / p.o) * 100);
 
   function card(p, opts = {}) {
     const pct = offPct(p);
@@ -493,8 +496,8 @@
     return `
     <div class="ticker" role="region" aria-label="Store announcements"><div class="ticker__track">
       ${[0, 1].map(() => `
-        ${CAMPAIGN.active ? `<span class="ticker__item"><span class="ticker__dot" style="--c:var(--sun)"></span><b>Get 30% back until ${CAMPAIGN.until}:</b> <b>${CAMPAIGN.pct}% off</b> ${CAMPAIGN.auto ? '<b>everything</b>, no code needed' : `now with code <b>${CAMPAIGN.code}</b>`} + <b>${CAMPAIGN.cashback}% cashback</b> in store</span>
-        <span class="ticker__item"><span class="ticker__dot" style="--c:var(--green)"></span><a href="index.html#club"><b>+${CAMPAIGN.cashback}% back</b> on what you buy, as a store voucher →</a></span>` : `${CAMPAIGN.voucherActive ? `<span class="ticker__item"><span class="ticker__dot" style="--c:var(--green)"></span><b>Got a ${CAMPAIGN.cashback}% voucher?</b> Use it in our store in Mazraat Yachouh until <b>${CAMPAIGN.voucherUntil}</b></span>` : ''}<span class="ticker__item"><span class="ticker__dot" style="--c:var(--sun)"></span>Delivery anywhere in Lebanon for <b>5 $</b></span>`}
+        ${CAMPAIGN.active ? `<span class="ticker__item"><span class="ticker__dot" style="--c:var(--sun)"></span><a href="${shopUrl({ promo: 1 })}"><b>${CAMPAIGN.pct}% off everything</b>${CAMPAIGN.till}, no code needed →</a></span>` : ''}
+        ${CAMPAIGN.voucherActive ? `<span class="ticker__item"><span class="ticker__dot" style="--c:var(--green)"></span><b>Got a ${CAMPAIGN.voucherPct}% voucher?</b> Use it in our store in Mazraat Yachouh until <b>${CAMPAIGN.voucherUntil}</b></span>` : ''}<span class="ticker__item"><span class="ticker__dot" style="--c:var(--sun)"></span>Delivery anywhere in Lebanon for <b>5 $</b></span>
         <span class="ticker__item"><span class="ticker__dot" style="--c:var(--pink)"></span>Holiday wishlists are open — find the perfect gift with our <b>Gift Finder</b></span>
         <span class="ticker__item"><span class="ticker__dot" style="--c:var(--blue)"></span>Visit our store in <b>Mazraat Yachouh</b></span>
         <span class="ticker__item"><span class="ticker__dot" style="--c:var(--red)"></span>Up to <b>${maxOff}% off</b> in the Offer Zone</span>`).join('')}
@@ -654,7 +657,7 @@
       return;
     }
     body.innerHTML = `
-      <div class="ship-meter">${CAMPAIGN.auto ? `<b>${CAMPAIGN.pct}% off everything</b> is already included in these prices (until ${CAMPAIGN.until}). ` : CAMPAIGN.active ? `Use code <b>${CAMPAIGN.code}</b> at checkout for <b>${CAMPAIGN.pct}% off</b> (until ${CAMPAIGN.until}). ` : ''}Final prices and availability are checked at checkout.</div>
+      <div class="ship-meter">${CAMPAIGN.auto ? `<b>${CAMPAIGN.pct}% off everything</b> ${window.ENF_COMMERCE?.autoDiscount ? 'is already included in these prices' : 'is taken off at checkout'}${CAMPAIGN.till}. ` : ''}Final prices and availability are checked at checkout.</div>
       ${needsReview ? '<p role="alert">Some items or quantities need checking. Reduce quantities or remove unavailable items before checkout.</p>' : ''}
       ${lines.map(([id, q]) => { const p = byId.get(+id) || {id:Number(id),n:'Unavailable toy',i:NO_PHOTO,b:'',s:false,p:0}; return `
         <div class="cart-line">

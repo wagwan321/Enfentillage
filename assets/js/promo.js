@@ -8,7 +8,7 @@
 document.addEventListener('site:ready', () => {
   'use strict';
   const { CAMPAIGN: C, icon, balloon, starSvg, esc, shopUrl, imgOf, byId } = window.ENF;
-  if (!C.active) return;
+  if (!C.active || !C.cashback) return;   // the popup explains the cashback; the 15% offer has none
   const page = document.body.dataset.current || 'home';
   if (page === 'checkout') return;
 

@@ -41,10 +41,10 @@ document.addEventListener('site:ready', () => {
     },
     {
       bg: 'linear-gradient(135deg,#fff1f1 0%,#ffd9dc 100%)', accent: '#d81e27',
-      kicker: `${icon('tag', 'icon', 2.4)} Limited time · until ${CAMPAIGN.until}`,
-      title: 'Get <em>30%</em> back',
-      desc: `${CAMPAIGN.pct}% off right now ${CAMPAIGN.how}, plus ${CAMPAIGN.cashback}% of what you spend back as a voucher for our store. Only until ${CAMPAIGN.until}!`,
-      cta: ['Shop 20% off everything', shopUrl({ promo: 1 }), 'btn--red'],
+      kicker: `${icon('tag', 'icon', 2.4)} New offer${CAMPAIGN.until ? ' · until ' + CAMPAIGN.until : ''}`,
+      title: `<em>${CAMPAIGN.pct}%</em> off everything`,
+      desc: `Every toy in the shop is ${CAMPAIGN.pct}% off, no code needed. The discount is already taken off the prices.`,
+      cta: [`Shop ${CAMPAIGN.pct}% off everything`, shopUrl({ promo: 1 }), 'btn--red'],
       imgs: topDeals.map(p => p.id),
       burst: true,
     },
@@ -69,23 +69,22 @@ document.addEventListener('site:ready', () => {
         desc: 'Soft toys, first-learning sets and baby favourites to make it special.',
         cta: ['Shop baby gifts', shopUrl({ cat: 'baby' }), 'btn--navy'], imgs: [55205, 20700, 55164] },
       { bg: 'linear-gradient(135deg,#fff6e3 0%,#ffe4a8 100%)', accent: '#c8102e', xmas: 'gold',
-        kicker: `${icon('tag', 'icon', 2.4)} Christmas offer · until ${CAMPAIGN.until}`,
-        title: 'Get <em>30%</em> back',
-        desc: `${CAMPAIGN.pct}% off ${CAMPAIGN.how}, plus ${CAMPAIGN.cashback}% of what you spend back as a store voucher. Only until ${CAMPAIGN.until}!`,
-        cta: ['Shop 20% off everything', shopUrl({ promo: 1 }), 'btn--red'], imgs: topDeals.map(p => p.id), burst: true });
+        kicker: `${icon('tag', 'icon', 2.4)} Christmas offer${CAMPAIGN.until ? ' · until ' + CAMPAIGN.until : ''}`,
+        title: `<em>${CAMPAIGN.pct}%</em> off everything`,
+        desc: `Every toy in the shop is ${CAMPAIGN.pct}% off for Christmas, no code needed. The discount is already taken off the prices.`,
+        cta: [`Shop ${CAMPAIGN.pct}% off everything`, shopUrl({ promo: 1 }), 'btn--red'], imgs: topDeals.map(p => p.id), burst: true });
   }
-  // while the 30% campaign runs, the banner shows only that offer; afterwards the other slides come back without it
-  // after it, the first slide reminds customers that vouchers can be used in the store until 25 December
+  // while the offer runs, its slide comes first (the first thing visitors see), then the voucher reminder
+  // (vouchers from the 30% campaign can be used in the store until 25 December), then the other slides
   const offer = SLIDES.filter(s => s.burst);
   const voucherSlide = {
     bg: 'linear-gradient(135deg,#eef8f0 0%,#cfead6 100%)', accent: '#1f7a3a', xmas: XMAS ? 'green' : '',
-    kicker: `${icon('gift', 'icon', 2.4)} Your ${CAMPAIGN.cashback}% voucher · until ${CAMPAIGN.voucherUntil}`,
-    title: `Use your <em>${CAMPAIGN.cashback}%</em> back`,
+    kicker: `${icon('gift', 'icon', 2.4)} Your ${CAMPAIGN.voucherPct}% voucher · until ${CAMPAIGN.voucherUntil}`,
+    title: `Use your <em>${CAMPAIGN.voucherPct}%</em> back`,
     desc: `Got a cashback voucher with your order? Show its QR code at our store in Mazraat Yachouh and spend it before ${CAMPAIGN.voucherUntil}.`,
     cta: ['Visit our store', 'info.html#contact', 'btn--green'], imgs: [31379, 55166, 54119],
   };
-  if (CAMPAIGN.active) SLIDES.splice(0, SLIDES.length, ...offer);
-  else SLIDES.splice(0, SLIDES.length, ...(CAMPAIGN.voucherActive ? [voucherSlide] : []), ...SLIDES.filter(s => !s.burst));
+  SLIDES.splice(0, SLIDES.length, ...(CAMPAIGN.active ? offer : []), ...(CAMPAIGN.voucherActive ? [voucherSlide] : []), ...SLIDES.filter(s => !s.burst));
   const DUR = 6500;
   const slider = $('#slider');
   slider.style.setProperty('--dur', DUR + 'ms');
@@ -155,8 +154,8 @@ document.addEventListener('site:ready', () => {
   const brandCount = new Set(onSale.map(p => p.b).filter(Boolean)).size;
   const PERKS = [
     ...(CAMPAIGN.active ? [
-      ['tag', 'red', `${CAMPAIGN.pct}% off now`, CAMPAIGN.auto ? `On everything, until ${CAMPAIGN.until}` : `Code ${CAMPAIGN.code}, until ${CAMPAIGN.until}`],
-      ['gift', 'green', `+${CAMPAIGN.cashback}% back`, 'On your order, as a store voucher'],
+      ['tag', 'red', `${CAMPAIGN.pct}% off now`, `On everything${CAMPAIGN.till}`],
+      CAMPAIGN.cashback ? ['gift', 'green', `+${CAMPAIGN.cashback}% back`, 'On your order, as a store voucher'] : ['truck', 'green', 'Delivery 5 $', 'Anywhere in Lebanon'],
     ] : [
       ['truck', 'red', 'Delivery 5 $', 'Anywhere in Lebanon'],
       ['gift', 'green', 'Gift wrapping', 'Just tick it at checkout'],
@@ -330,7 +329,7 @@ document.addEventListener('site:ready', () => {
 
   /* ---------------- CLUB: how the 30% works (only while the campaign runs) ----------------
      The 10% cashback is earned by buying: the store gives 10% of the order back as a voucher. */
-  if (!CAMPAIGN.active) { $('#club')?.remove(); observeReveals(); return; }
+  if (!CAMPAIGN.active || !CAMPAIGN.cashback) { $('#club')?.remove(); observeReveals(); return; }
   $('#club').innerHTML = `
     <div class="club__balloons"><span class="para" data-speed="-.1" style="position:relative">${balloon('#e8222b', 60)}</span><span class="para" data-speed="-.05" style="position:relative;margin-top:30px">${balloon('#3db54a', 46)}</span><span class="para" data-speed="-.14" style="position:relative;margin-top:10px">${balloon('#ffc83d', 52)}</span></div>
     <div>

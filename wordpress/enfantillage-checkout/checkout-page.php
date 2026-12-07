@@ -54,7 +54,7 @@ add_filter( 'woocommerce_get_order_item_totals', function ( $rows, $order ) {
     return $rows;
 }, 10, 2 );
 
-// No coupon box while 20% off everything is automatic.
+// No coupon box while the offer (15% off everything) is automatic.
 add_filter( 'woocommerce_coupons_enabled', function ( $enabled ) {
     return ( enf_checkout_session() && enf_discount_active() ) ? false : $enabled;
 } );
@@ -108,7 +108,7 @@ function enf_checkout_page_html( $context, $return_url, $receipt_order ) {
     <?php if ( enf_discount_active() ) { ?><li class="is-red"><i>-<?php echo (int) ENF_DISCOUNT_PCT; ?>%</i>Already taken off everything</li><?php } ?>
     <?php $enf_fee = enf_cart_delivery_fee(); ?>
     <li class="is-blue"><i><?php echo (int) $enf_fee; ?> $</i><?php echo ENF_LARGE_DELIVERY_FEE === $enf_fee ? 'Delivery for large toys, anywhere in Lebanon' : 'Delivery anywhere in Lebanon'; ?></li>
-    <?php if ( enf_discount_active() ) { ?><li class="is-green"><i>+<?php echo (int) ENF_CASHBACK_PCT; ?>%</i>Back as a store voucher</li><?php } ?>
+    <?php if ( enf_discount_active() && enf_cashback_earning() ) { ?><li class="is-green"><i>+<?php echo (int) ENF_CASHBACK_PCT; ?>%</i>Back as a store voucher</li><?php } ?>
   </ul>
   <?php } ?>
   <?php echo do_shortcode( '[woocommerce_checkout]' ); ?>

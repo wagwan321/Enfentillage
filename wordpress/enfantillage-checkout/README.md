@@ -97,3 +97,9 @@ The client confirmed TILLO20 (20% off), 10% in-store cashback, gift wrapping and
 - New public, read-only route `GET /wp-json/enfantillage/v1/barcode?code=…` returns `{ "id": 57351 }` (or `null`). It looks the code up in WooCommerce's barcode field ("GTIN, UPC, EAN or ISBN"), then in the SKU. A variation gives its main product. Only published toys that aren't hidden from the catalogue are returned.
 - The website's search finds item codes (SKU) directly. A typed or scanned box barcode (8–14 digits) is looked up through this route, and the toy's page opens.
 - On 1 December 2026, 236 of the 1,523 toys in stock had a box barcode filled in. To add one: edit the product → Inventory → "GTIN, UPC, EAN or ISBN".
+
+## 0.13.0: 15% off everything from 8 December 2026
+- `ENF_DISCOUNT_PCT` is 15, from `ENF_DISCOUNT_FROM` (midnight on 8 December 2026, Beirut time). `ENF_DISCOUNT_UNTIL` is empty, meaning no end date; set it, together with `OFFER_UNTIL` in `assets/js/app.js`, to end the offer.
+- No cashback with this offer. Vouchers are only earned on orders placed before `ENF_CASHBACK_EARN_UNTIL` (the end of the 30% campaign). Vouchers already earned stay usable until the end of 25 December.
+- Each website order now saves which discount it got (`_enf_discount_pct`), so the "You saved" line says 15% on new orders and 20% on orders from the 30% campaign.
+- The status endpoint reports `discount: { pct: 15, until: null }` from the start time onwards, and the website then shows the reduced prices.

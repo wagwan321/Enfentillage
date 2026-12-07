@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Enfantillage Checkout Handoff
  * Description: An opt-in cart handoff to WooCommerce checkout, 5 $ Lebanon delivery (15 $ with a large item), COD and manually confirmed Whish payments, cashback vouchers with a one-time QR code. Disabled until explicitly enabled by an administrator.
- * Version: 0.12.0
+ * Version: 0.13.0
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
  */
@@ -38,18 +38,32 @@ function enf_large_product_ids() {
     ) );
     return array_values( array_map( 'intval', $ids ) );
 }
-// Christmas campaign: 20% off everything, applied automatically (no code). Ended early: midnight on 30 November 2026 (Beirut time).
-// Orders placed until then earn the 10% cashback; those vouchers stay usable in the store until the end of 25 December.
-const ENF_DISCOUNT_PCT = 20;
-const ENF_DISCOUNT_UNTIL = '2026-12-01 00:00:00';
+// Current offer: 15% off everything, applied automatically (no code), from midnight on 8 December 2026 (Beirut time).
+// No end date yet: to end it, set ENF_DISCOUNT_UNTIL (e.g. '2027-01-01 00:00:00') and the website's OFFER_UNTIL.
+// (The 30% campaign before it, 20% off + 10% cashback, ended at midnight on 30 November 2026.)
+const ENF_DISCOUNT_PCT = 15;
+const ENF_DISCOUNT_FROM = '2026-12-08 00:00:00';
+const ENF_DISCOUNT_UNTIL = '';   // '' = no end date
+function enf_beirut_timestamp( $when ) {
+    try { return ( new DateTimeImmutable( $when, new DateTimeZone( 'Asia/Beirut' ) ) )->getTimestamp(); }
+    catch ( Throwable $error ) { return null; }
+}
 function enf_discount_active() {
-    try { $end = new DateTimeImmutable( ENF_DISCOUNT_UNTIL, new DateTimeZone( 'Asia/Beirut' ) ); }
-    catch ( Throwable $error ) { return false; }
-    return time() < $end->getTimestamp();
+    $from = enf_beirut_timestamp( ENF_DISCOUNT_FROM );
+    if ( null === $from || time() < $from ) { return false; }
+    if ( '' === ENF_DISCOUNT_UNTIL ) { return true; }
+    $end = enf_beirut_timestamp( ENF_DISCOUNT_UNTIL );
+    return null !== $end && time() < $end;
 }
 // 10% cashback: a voucher to spend in the store, worth 10% of what the customer paid for the toys
-// (after the 20% off, delivery not included). Valid until the last day of the campaign.
+// (after the discount, delivery not included). Earned only on orders placed during the 30% campaign
+// (until midnight on 30 November 2026); the current 15% offer has no cashback.
 const ENF_CASHBACK_PCT = 10;
+const ENF_CASHBACK_EARN_UNTIL = '2026-12-01 00:00:00';
+function enf_cashback_earning() {
+    $end = enf_beirut_timestamp( ENF_CASHBACK_EARN_UNTIL );
+    return null !== $end && time() < $end;
+}
 const ENF_CASHBACK_VALID_UNTIL = '25 December 2026';
 const ENF_CASHBACK_USE_UNTIL = '2026-12-26 00:00:00';   // end of 25 December, Beirut time
 function enf_cashback_usable() {
@@ -171,7 +185,7 @@ add_action( 'rest_api_init', function () {
                 'currency' => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : null, 'deliveryFee' => ENF_DELIVERY_FEE,
                 'largeDeliveryFee' => ENF_LARGE_DELIVERY_FEE, 'largeItems' => enf_large_product_ids(),
                 'methods' => array( 'cod', 'whish' ), 'whishNumber' => '+961 78 881 100',
-                'discount' => enf_discount_active() ? array( 'pct' => ENF_DISCOUNT_PCT, 'until' => '2026-11-30' ) : null,
+                'discount' => enf_discount_active() ? array( 'pct' => ENF_DISCOUNT_PCT, 'until' => '' === ENF_DISCOUNT_UNTIL ? null : ENF_DISCOUNT_UNTIL ) : null,
             ) );
             $response->header( 'Cache-Control', 'no-store' );
             return $response;
@@ -300,8 +314,8 @@ add_filter( 'wc_price_args', function ( $args ) {
 add_filter( 'woocommerce_price_trim_zeros', function ( $trim ) {
     return ( enf_checkout_session() || enf_checkout_receipt_order() ) ? true : $trim;
 } );
-// 20% off everything, no code: each toy is charged at its reduced price, exactly as the website shows it
-// (10 $ -> 8 $), so the checkout, thank-you page and emails list what the customer really pays.
+// The offer (15% off everything), no code: each toy is charged at its reduced price, exactly as the website shows it
+// (10 $ -> 8.5 $), so the checkout, thank-you page and emails list what the customer really pays.
 // The usual price is kept (crossed out) next to it, with a "You saved" line under the total.
 function &enf_base_prices() { static $prices = array(); return $prices; }
 function enf_usual_price( $item ) {
@@ -362,14 +376,14 @@ add_filter( 'woocommerce_get_order_item_totals', function ( $rows, $order ) {
     $out = array();
     foreach ( $rows as $id => $row ) {
         $out[ $id ] = $row;
-        if ( 'order_total' === $id ) { $out['enf_saved'] = array( 'label' => 'You saved:', 'value' => wc_price( $saved, array( 'currency' => $order->get_currency() ) ) . ' (' . ENF_DISCOUNT_PCT . '% off everything)' ); }
+        if ( 'order_total' === $id ) { $out['enf_saved'] = array( 'label' => 'You saved:', 'value' => wc_price( $saved, array( 'currency' => $order->get_currency() ) ) . ' (' . ( (int) $order->get_meta( '_enf_discount_pct' ) ?: 20 ) . '% off everything)' ); }
     }
     return $out;
 }, 20, 2 );
-// The old TILLO20 code is retired on the new storefront (the 20% is automatic), so it can't be added on top.
+// The old TILLO20 code is retired on the new storefront (the offer is automatic), so it can't be added on top.
 add_filter( 'woocommerce_coupon_is_valid', function ( $valid, $coupon ) {
     if ( enf_checkout_session() && is_object( $coupon ) && 'tillo20' === strtolower( (string) $coupon->get_code() ) ) {
-        throw new Exception( enf_discount_active() ? 'No code needed: 20% off everything is already included.' : 'This code has expired.' );
+        throw new Exception( enf_discount_active() ? 'No code needed: ' . ENF_DISCOUNT_PCT . '% off everything is already included.' : 'This code has expired.' );
     }
     return $valid;
 }, 10, 2 );
@@ -387,7 +401,9 @@ add_action( 'woocommerce_checkout_create_order', function ( $order ) {
         }
         $order->update_meta_data( '_enf_storefront_origin', WC()->session->get( 'enf_checkout_context' )['origin'] );
         $order->update_meta_data( '_enf_storefront_cart_token', WC()->session->get( 'enf_checkout_context' )['cart_token'] ?? '' );
-        if ( enf_discount_active() ) {
+        // which offer this order got, for the "You saved" line (orders from the 30% campaign have none: 20%)
+        if ( enf_discount_active() ) { $order->update_meta_data( '_enf_discount_pct', ENF_DISCOUNT_PCT ); }
+        if ( enf_discount_active() && enf_cashback_earning() ) {
             $cashback = enf_cashback_for_order( $order );
             if ( $cashback > 0 ) {
                 $order->update_meta_data( '_enf_cashback', $cashback );

@@ -35,8 +35,8 @@ window.ENF_COMMERCE.ready = (async () => {
     state.enabled = true;
     // automatic campaign discount, as applied by the WordPress checkout (0 = none)
     state.autoDiscount = Number.isInteger(config.autoDiscount) && config.autoDiscount > 0 && config.autoDiscount <= 50 ? config.autoDiscount : 0;
-    // never past the end of the campaign (midnight on 30 November, Beirut), even from a cached reply
-    if (Date.now() >= Date.parse('2026-12-01T00:00:00+02:00') || /[?&]campaign=off(&|$)/.test(globalThis.location?.search || '')) state.autoDiscount = 0;
+    // never before the offer starts (midnight on 8 December, Beirut), even from a cached reply
+    if (Date.now() < Date.parse('2026-12-08T00:00:00+02:00') || /[?&]campaign=off(&|$)/.test(globalThis.location?.search || '')) state.autoDiscount = 0;
     // large toys (marked "Large item" in WooCommerce) are delivered for a higher price, once per order
     state.largeDeliveryFee = Number.isInteger(config.largeDeliveryFee) && config.largeDeliveryFee > 0 && config.largeDeliveryFee <= 100 ? config.largeDeliveryFee : null;
     const large = new Set(state.largeDeliveryFee && Array.isArray(config.largeItems) ? config.largeItems.filter(Number.isSafeInteger) : []);
