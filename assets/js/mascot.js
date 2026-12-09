@@ -129,7 +129,7 @@ document.addEventListener('site:ready', () => {
             <div class="tillo-hello__chips">
               <a class="chip-link" href="index.html#gift-finder">${icon('gift', 'icon', 2.4)} Find a gift</a>
               <a class="chip-link" href="${shopUrl({ max: 25 })}">${icon('tag', 'icon', 2.4)} Under 25 $</a>
-              <a class="chip-link" href="${shopUrl({ sort: 'new' })}">${icon('sparkle', 'icon', 2.4)} New arrivals</a>
+              <a class="chip-link" href="${shopUrl({ new: 1 })}">${icon('sparkle', 'icon', 2.4)} New arrivals</a>
               <a class="chip-link" href="${shopUrl({ sale: 1 })}">${icon('star', 'icon', 2.4)} Offers</a>
             </div>
           </div>

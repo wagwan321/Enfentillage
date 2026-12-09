@@ -536,6 +536,7 @@
           <li class="nav__item" style="--c:var(--pink)"><a class="nav__link" href="index.html#characters">${navIcon('sparkle', 'pink')}Characters ${icon('down', 'caret', 3)}</a>${megaChars()}</li>
           <li class="nav__item" style="--c:var(--pink)"><a class="nav__link${current === 'baby' ? ' is-current' : ''}" href="${shopUrl({ cat: 'baby' })}">Baby</a></li>
           <li class="nav__item" style="--c:var(--blue)"><a class="nav__link${current === 'outdoor' ? ' is-current' : ''}" href="${shopUrl({ cat: 'outdoor' })}">Outdoor & Pool</a></li>
+          <li class="nav__item" style="--c:var(--green)"><a class="nav__link" href="${shopUrl({ new: 1 })}">New Arrivals</a></li>
           <li class="nav__item" style="--c:var(--teal)"><a class="nav__link" href="index.html#gift-finder">Gift Finder</a></li>
           <li class="nav__item nav__item--offer"><a class="nav__link" href="${shopUrl({ sale: 1 })}">Offer Zone <span class="nav__pill">-${maxOff}%</span></a></li>
         </ul></div>
@@ -551,6 +552,7 @@
         ${macc('Shop by Age', 'blue', AGES.map(a => [`${a.num} years · ${a.label}`, shopUrl({ age: a.key })]))}
         ${macc('Brands', 'green', [...BRANDS.filter(b => b.n >= 5).map(b => [b.name, shopUrl({ brand: b.key })]), [`All ${BRANDS.length} brands →`, 'brands.html']])}
         ${macc('Characters', 'pink', CHARACTERS.map(c => [c.name, shopUrl({ char: c.key })]))}
+        <a class="macc__btn" href="${shopUrl({ new: 1 })}"><span><span class="dot" style="--c:var(--green)"></span>New Arrivals</span></a>
         <a class="macc__btn" href="index.html#gift-finder"><span><span class="dot" style="--c:var(--teal)"></span>Gift Finder</span></a>
         <a class="macc__btn" href="${shopUrl({ sale: 1 })}" style="color:var(--red)"><span><span class="dot"></span>Offer Zone</span><span class="nav__pill">-${maxOff}%</span></a>
       </div>
@@ -592,6 +594,7 @@
           </div>
         </div>
         <div><h4>Shop</h4><ul>
+          <li><a href="${shopUrl({ new: 1 })}">New Arrivals</a></li>
           <li><a href="${shopUrl({ cat: 'baby' })}">Baby & Toddler</a></li>
           <li><a href="${shopUrl({ cat: 'outdoor' })}">Outdoor & Pool</a></li>
           <li><a href="${shopUrl({ cat: 'rideon' })}">Ride-ons & Bikes</a></li>

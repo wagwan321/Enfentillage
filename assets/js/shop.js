@@ -35,7 +35,7 @@ document.addEventListener('site:ready', () => {
   const list = k => (url.get(k) || '').split(',').filter(Boolean);
   const st = {
     cat: list('cat'), age: list('age'), brand: list('brand'), char: list('char'),
-    q: url.get('q') || '', sale: url.get('sale') === '1', promo: url.get('promo') === '1' && window.ENF.CAMPAIGN.active, fav: url.get('fav') === '1', out: url.get('out') === '1',
+    q: url.get('q') || '', sale: url.get('sale') === '1', promo: url.get('promo') === '1' && window.ENF.CAMPAIGN.active, fav: url.get('fav') === '1', out: url.get('out') === '1', fresh: url.get('new') === '1',
     min: url.get('min') || '', max: url.get('max') || '',
     sort: url.get('sort') || 'popular',
   };
@@ -49,6 +49,7 @@ document.addEventListener('site:ready', () => {
     if (st.sale) u.set('sale', '1');
     if (st.promo) u.set('promo', '1');
     if (st.fav) u.set('fav', '1');
+    if (st.fresh) u.set('new', '1');
     if (st.out) u.set('out', '1');
     if (st.min) u.set('min', st.min);
     if (st.max) u.set('max', st.max);
@@ -68,6 +69,7 @@ document.addEventListener('site:ready', () => {
     if (st.q && !searchHit(p, searchFix().terms)) return false;
     if (!p.s && !st.out && !st.fav) return false;   // sold-out toys only when asked for (or saved)
     if (st.sale && !p.o) return false;
+    if (st.fresh && !NEW_IDS.has(p.id)) return false;
     if (st.fav && !getFavs().has(p.id)) return false;
     if (st.min !== '' && p.p < +st.min) return false;
     if (st.max !== '' && p.p > +st.max) return false;
@@ -82,7 +84,8 @@ document.addEventListener('site:ready', () => {
   };
   function results() {
     const r = P.filter(p => passes(p));
-    return SORTS[st.sort] ? r.sort(SORTS[st.sort]) : r;
+    const sort = SORTS[st.sort] || (st.fresh ? SORTS.new : null);   // new arrivals: newest first unless another order is chosen
+    return sort ? r.sort(sort) : r;
   }
   const facetCount = (facet, test) => P.filter(p => passes(p, facet) && test(p)).length;
 
@@ -94,6 +97,7 @@ document.addEventListener('site:ready', () => {
     if (st.fav) { title = 'Your Wishlist'; sub = 'All the toys you’ve hearted, saved in this browser'; color = 'pink'; }
     else if (st.sale) { title = 'Offer Zone'; sub = window.ENF.CAMPAIGN.auto ? `Everything is ${window.ENF.CAMPAIGN.pct}% off${window.ENF.CAMPAIGN.till}, no code needed` : 'Real savings on top toys'; color = 'red'; }
     else if (st.promo && !st.q && !st.cat.length && !st.age.length && !st.brand.length && !st.char.length) { const C = window.ENF.CAMPAIGN; title = `${C.pct}% off everything`; sub = `No code needed: ${C.pct}% is taken off every toy${C.cashback ? `, plus ${C.cashback}% back as a store voucher` : ''}${C.until ? `. Until ${C.until}!` : '.'}`; color = 'red'; }
+    else if (st.fresh && !st.q && !st.cat.length && !st.age.length && !st.brand.length && !st.char.length) { title = 'New Arrivals'; sub = 'The latest toys to land in the shop'; color = 'green'; }
     else if (st.q && barcodeState === 'looking') { title = `Barcode ${st.q}`; sub = 'Looking up this barcode…'; color = 'navy'; }
     else if (st.q && barcodeState === 'none') { title = `Barcode ${st.q}`; sub = 'No toy on the website has this barcode yet'; color = 'navy'; }
     else if (st.q) { const f = searchFix(); title = `“${f.fixed ? f.q : st.q}”`; sub = f.fixed ? `Showing results for “${f.q}” (you searched “${st.q}”)` : 'Search results'; color = 'navy'; }
@@ -140,6 +144,7 @@ document.addEventListener('site:ready', () => {
         <div class="range"><input type="number" min="0" placeholder="Min $" id="pmin" value="${esc(st.min)}" aria-label="Minimum price"><span>–</span><input type="number" min="0" placeholder="Max $" id="pmax" value="${esc(st.max)}" aria-label="Maximum price"></div>
         <div class="chips" style="margin-top:10px">${[[0, 10], [0, 25], [25, 50], [50, 100], [100, '']].map(([a, b]) => `<button type="button" class="suggest__chip" data-price="${a},${b}">${b === '' ? a + ' $+' : a ? a + '–' + b + ' $' : 'Under ' + b + ' $'}</button>`).join('')}</div>
         <label class="toggle" style="margin-top:10px">On sale only <input type="checkbox" id="saleT"${st.sale ? ' checked' : ''}></label>
+        <label class="toggle">New arrivals only <input type="checkbox" id="newT"${st.fresh ? ' checked' : ''}></label>
         <label class="toggle">Show sold-out toys <input type="checkbox" id="outT"${st.out ? ' checked' : ''}></label>`, isClosed('price', false))}
       ${group('char', 'Character', CHARACTERS.map(c => check('char', c.key, c.name, facetCount('char', p => p.h.includes(c.key)), c.color)).join(''), isClosed('char', true))}
       ${group('brand', `Brand <em style="font-style:normal;font-size:13px;color:var(--ink-soft)">${BRANDS.length}</em>`, `<input class="fbrand-search" id="fbrandSearch" type="search" placeholder="Find a brand…" value="${esc(brandQuery)}" aria-label="Find a brand"><div class="fgroup__inner fgroup__inner--scroll" id="fbrandList" style="padding:0">${brands.map(b => check('brand', b.key, b.name, b.n, b.color)).join('')}</div>`, isClosed('brand', st.brand.length === 0))}
@@ -157,6 +162,7 @@ document.addEventListener('site:ready', () => {
     st.char.forEach(k => { const c = CHARACTERS.find(x => x.key === k); c && add(c.name, c.color, () => st.char = st.char.filter(x => x !== k)); });
     if (st.q) add(`“${st.q}”`, 'navy', () => { st.q = ''; const i = document.querySelector('.search__input'); if (i) i.value = ''; });
     if (st.sale) add('On sale', 'red', () => st.sale = false);
+    if (st.fresh) add('New arrivals', 'green', () => st.fresh = false);
     if (st.fav) add('Wishlist', 'pink', () => st.fav = false);
     if (st.out) add('Including sold out', 'navy', () => st.out = false);
     if (st.min || st.max) add(`${st.min || 0} – ${st.max || '∞'} $`, 'green', () => { st.min = ''; st.max = ''; });
@@ -205,6 +211,7 @@ document.addEventListener('site:ready', () => {
       st[t.dataset.f] = t.checked ? [...arr, t.value] : arr.filter(x => x !== t.value);
       refresh();
     } else if (t.id === 'saleT') { st.sale = t.checked; refresh(); }
+    else if (t.id === 'newT') { st.fresh = t.checked; refresh(); }
     else if (t.id === 'outT') { st.out = t.checked; refresh(); }
     else if (t.id === 'fbrandSearch') return;
     else if (t.id === 'pmin' || t.id === 'pmax') { st.min = $('#pmin').value; st.max = $('#pmax').value; refresh(); }
@@ -228,7 +235,7 @@ document.addEventListener('site:ready', () => {
   $('#active').addEventListener('click', e => {
     const rm = e.target.closest('[data-rm]');
     if (rm) { $('#active')._chips[+rm.dataset.rm].fn(); refresh(); return; }
-    if (e.target.closest('[data-clear]')) { Object.assign(st, { cat: [], age: [], brand: [], char: [], q: '', sale: false, fav: false, out: false, min: '', max: '' }); refresh(); }
+    if (e.target.closest('[data-clear]')) { Object.assign(st, { cat: [], age: [], brand: [], char: [], q: '', sale: false, fresh: false, fav: false, out: false, min: '', max: '' }); refresh(); }
   });
   $('#count').addEventListener('click', e => { if (e.target.closest('#showOut')) { st.out = true; refresh(); } });
   $('#sort').value = st.sort;

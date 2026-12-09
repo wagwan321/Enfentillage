@@ -28,7 +28,7 @@ document.addEventListener('site:ready', () => {
       kicker: `${icon('sparkle', 'icon', 2.4)} Just landed`,
       title: 'Little hands, <em>big</em> imaginations',
       desc: 'New wooden dollhouses, play kitchens and Galt first-learning sets — made for make-believe.',
-      cta: ['Shop new arrivals', shopUrl({ sort: 'new' }), 'btn--pink'],
+      cta: ['Shop new arrivals', shopUrl({ new: 1 }), 'btn--pink'],
       imgs: [55166, 55164, 55205],
     },
     {
@@ -216,6 +216,8 @@ document.addEventListener('site:ready', () => {
     tabs.querySelectorAll('.tab').forEach(t => t.classList.toggle('is-active', t === b));
     movePill(b);
     renderPicks(b.dataset.tab, true);
+    const all = { new: ['See all new arrivals', { new: 1 }], best: ['See all toys', null], sale: ['See all offers', { sale: 1 }], under25: ['See all under 25 $', { max: 25 }] }[b.dataset.tab];
+    const link = $('#pickAll'); if (all && link) { link.textContent = all[0] + ' →'; link.href = shopUrl(all[1]); }
   });
   requestAnimationFrame(() => movePill(tabs.querySelector('.tab.is-active')));
   addEventListener('resize', () => movePill(tabs.querySelector('.tab.is-active')));
