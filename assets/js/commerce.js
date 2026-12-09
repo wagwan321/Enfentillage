@@ -23,14 +23,32 @@ window.ENF_COMMERCE.ready = (async () => {
     catch { try { localStorage.removeItem(CACHE_KEY); } catch {} }
     return products;
   };
+  // The store settings (offer, large toys, new arrivals) are kept too, for 30 minutes. With both saved copies
+  // the page draws straight away, without waiting for the network (no white flash between pages); a fresh
+  // copy of the settings is fetched in the background for the next page. The checkout always re-checks.
+  const CONFIG_KEY = 'enf_config_v1', CONFIG_MAX_AGE = 30 * 60 * 1000;
+  const readConfigCache = () => {
+    try {
+      const c = JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null');
+      return c && c.config && c.config.enabled === true && Number.isFinite(c.at) && c.at <= Date.now() && Date.now() - c.at < CONFIG_MAX_AGE ? c.config : null;
+    } catch { return null; }
+  };
+  const fetchConfig = async () => {
+    const response = await fetch('/api/commerce?resource=config', { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error('Configuration unavailable');
+    const config = await response.json();
+    try { config.enabled ? localStorage.setItem(CONFIG_KEY, JSON.stringify({ at: Date.now(), config })) : localStorage.removeItem(CONFIG_KEY); } catch {}
+    return config;
+  };
   try {
     const cached = readCache();
+    const cachedConfig = cached ? readConfigCache() : null;
     // config and catalog are requested together (the catalog request is ignored when the store is off)
     const catalogRequest = cached ? null : fetchCatalog();
     catalogRequest?.catch(() => {});
-    const configResponse = await fetch('/api/commerce?resource=config', { signal: AbortSignal.timeout(15000) });
-    if (!configResponse.ok) throw new Error('Configuration unavailable');
-    const config = await configResponse.json();
+    const configRequest = fetchConfig();
+    configRequest.catch(() => {});
+    const config = cachedConfig || await configRequest;
     if (!config.enabled) { try { localStorage.removeItem(CACHE_KEY); } catch {} return; }
     state.enabled = true;
     // automatic campaign discount, as applied by the WordPress checkout (0 = none)
