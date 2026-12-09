@@ -119,6 +119,20 @@ async function readBarcode(config, code, fetcher = fetch) {
   const body = await response.json();
   return Number.isSafeInteger(body?.id) && body.id > 0 ? body.id : null;
 }
+// "New arrivals" = toys added to the store in the last 30 days. Product IDs grow with the date they were
+// added, so one lookup is enough: the newest product added before the cutoff. Every toy with a higher ID is
+// newer. null when the store doesn't answer (the website then falls back to the newest 60 toys).
+const NEW_DAYS = 30;
+async function readNewAfterId(config, fetcher = fetch, now = Date.now()) {
+  try {
+    const url = new URL('/wp-json/wp/v2/product', config.storeUrl);
+    url.search = new URLSearchParams({ before: new Date(now - NEW_DAYS * 864e5).toISOString().slice(0, 19), orderby: 'date', order: 'desc', per_page: '1', _fields: 'id' });
+    const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } });
+    if (!response.ok) return null;
+    const list = await response.json();
+    return Array.isArray(list) && Number.isSafeInteger(list[0]?.id) && list[0].id > 0 ? list[0].id : null;
+  } catch { return null; }
+}
 async function readAutoDiscount(config, fetcher = fetch) { return (await readStoreStatus(config, fetcher)).autoDiscount; }
 async function handler(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -128,7 +142,9 @@ async function handler(req, res) {
     const config = settings();
     if (req.query.resource === 'config') {
       res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
-      return res.status(200).json(config.enabled ? { ...config, ...await readStoreStatus(config) } : config);
+      if (!config.enabled) return res.status(200).json(config);
+      const [status, newAfterId] = await Promise.all([readStoreStatus(config), readNewAfterId(config)]);
+      return res.status(200).json({ ...config, ...status, newAfterId });
     }
     if (!config.enabled) return res.status(503).json({ error: 'Catalog connection is not enabled' });
     if (req.query.resource === 'product') {
@@ -160,3 +176,4 @@ module.exports.catalogProduct = catalogProduct;
 module.exports.readCategoryPaths = readCategoryPaths;
 module.exports.readAutoDiscount = readAutoDiscount;
 module.exports.readStoreStatus = readStoreStatus;
+module.exports.readNewAfterId = readNewAfterId;

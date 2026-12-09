@@ -82,3 +82,17 @@ test('large toys and their delivery price come only from the enabled plugin, val
  assert.deepEqual((await readStoreStatus(config, reply({ enabled: true, largeDeliveryFee: 15, largeItems: [1, 'x'] }))).largeItems, []);
  assert.deepEqual(await readStoreStatus(config, async () => { throw new Error('down'); }), none);
 });
+test('new arrivals cutoff: the newest product added before 30 days ago, or null', async () => {
+ const { readNewAfterId } = require('../api/commerce');
+ const config = { storeUrl: 'https://example.com' };
+ let asked;
+ const ok = async url => { asked = url; return { ok: true, json: async () => [{ id: 56002 }] }; };
+ assert.equal(await readNewAfterId(config, ok, Date.parse('2026-12-09T12:00:00Z')), 56002);
+ assert.equal(asked.pathname, '/wp-json/wp/v2/product');
+ assert.equal(asked.searchParams.get('before'), '2026-11-09T12:00:00');
+ assert.equal(asked.searchParams.get('per_page'), '1');
+ assert.equal(await readNewAfterId(config, async () => ({ ok: false })), null);
+ assert.equal(await readNewAfterId(config, async () => ({ ok: true, json: async () => [] })), null);
+ assert.equal(await readNewAfterId(config, async () => ({ ok: true, json: async () => [{ id: 'x' }] })), null);
+ assert.equal(await readNewAfterId(config, async () => { throw new Error('down'); }), null);
+});

@@ -97,7 +97,7 @@ document.addEventListener('site:ready', () => {
     if (st.fav) { title = 'Your Wishlist'; sub = 'All the toys you’ve hearted, saved in this browser'; color = 'pink'; }
     else if (st.sale) { title = 'Offer Zone'; sub = window.ENF.CAMPAIGN.auto ? `Everything is ${window.ENF.CAMPAIGN.pct}% off${window.ENF.CAMPAIGN.till}, no code needed` : 'Real savings on top toys'; color = 'red'; }
     else if (st.promo && !st.q && !st.cat.length && !st.age.length && !st.brand.length && !st.char.length) { const C = window.ENF.CAMPAIGN; title = `${C.pct}% off everything`; sub = `No code needed: ${C.pct}% is taken off every toy${C.cashback ? `, plus ${C.cashback}% back as a store voucher` : ''}${C.until ? `. Until ${C.until}!` : '.'}`; color = 'red'; }
-    else if (st.fresh && !st.q && !st.cat.length && !st.age.length && !st.brand.length && !st.char.length) { title = 'New Arrivals'; sub = 'The latest toys to land in the shop'; color = 'green'; }
+    else if (st.fresh && !st.q && !st.cat.length && !st.age.length && !st.brand.length && !st.char.length) { title = 'New Arrivals'; sub = 'Toys added to the shop in the last month, newest first'; color = 'green'; }
     else if (st.q && barcodeState === 'looking') { title = `Barcode ${st.q}`; sub = 'Looking up this barcode…'; color = 'navy'; }
     else if (st.q && barcodeState === 'none') { title = `Barcode ${st.q}`; sub = 'No toy on the website has this barcode yet'; color = 'navy'; }
     else if (st.q) { const f = searchFix(); title = `“${f.fixed ? f.q : st.q}”`; sub = f.fixed ? `Showing results for “${f.q}” (you searched “${st.q}”)` : 'Search results'; color = 'navy'; }

@@ -403,8 +403,11 @@
   const money = n => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' $';
   const brandName = key => (BRAND_INFO[key] || {}).name || titleCase(key);
 
-  /* "new" = most recently added products (highest ids) */
-  const NEW_IDS = new Set(P.filter(p => p.s).sort((a, b) => b.id - a.id).slice(0, 60).map(p => p.id));
+  /* "new" = in-stock toys added to the store in the last 30 days (IDs grow with the date added);
+     when the store didn't say, the 60 most recently added */
+  const newAfter = window.ENF_COMMERCE?.newAfterId;
+  const NEW_IDS = new Set(newAfter ? P.filter(p => p.s && p.id > newAfter).map(p => p.id)
+    : P.filter(p => p.s).sort((a, b) => b.id - a.id).slice(0, 60).map(p => p.id));
 
   /* ---------- storage (per-viewer conveniences only) ---------- */
   const store = {
